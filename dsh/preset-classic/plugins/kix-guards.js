@@ -1260,8 +1260,12 @@ module.exports = {
       const { progressMd, planMd, sprintDir, staleAll } = await readSprintContext(repoRoot)
       const budget = resolveCommitBudget({ progressMd, planMd })
       const source = commitBudgetSource({ progressMd, planMd })
-      if (source.startsWith('冷启动')) {
-        ctx.logger?.warn?.(`[kix-guards] commit 预算落到冷启动默认 ${COMMIT_BUDGET_DEFAULT}（未在 sprint 文档解析到 commit_budget / derived_commit_budget / max_commits）——请在新 sprint 的 progress.md frontmatter 写明 blast_radius.commit_budget。`)
+      // v16（2026-12-04 kixdns 实锤）：没有 sprint 文档 = 该仓库不走 kixpower Sprint
+      // （普通 PR 流仓库），冷启动默认是正常形态——不再每次 commit 都 warn 刷屏
+      // （实测同一小时 5 次）。只有「有 sprint 文档但缺 blast_radius.commit_budget」
+      // 才是部署缺陷，值得提醒。
+      if (source.startsWith('冷启动') && (progressMd !== undefined || planMd !== undefined)) {
+        ctx.logger?.warn?.(`[kix-guards] sprint 文档缺少 blast_radius.commit_budget（progress.md / plan.md 均未解析到 commit_budget / derived_commit_budget / max_commits）——落到冷启动默认 ${COMMIT_BUDGET_DEFAULT}，请在新 sprint 的 progress.md frontmatter 写明。`)
       }
       // v15: 预算线 = 结算 steer（放行 + 对账提醒），fuse 见上方 hard cap。
       // 确定性谓词（commits >= budget），触发条件 0% 误报；每会话提醒一次。

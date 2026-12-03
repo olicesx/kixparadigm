@@ -18,12 +18,13 @@
 //   - agent/pre-step（waterfall）：动态上下文超预算即交接；窗口或 usage 计量缺失时才以 40 步作硬兜底；新结果按宿主 pruner 字符阈值剪裁
 //     调 toolResultPruner.pruneSession —— 单结果超阈值立即剪，过半预算仍作为兜底
 //     （㉓）。原始事件由宿主 session surface 保留，插件不自行写文件。
-//   - tools/pre-execute：主会话 handoffRequired 时拒绝普通工具与后台 transition，
-//     放行 foreground 交接（lite/goal/dev·qa·reviewer）与发现（search/激活）；
+//   - tools/pre-execute：主会话 handoffRequired 时拒绝普通工具，
+//     放行委派交接（subagent 族 / lite / 角色档 / create_goal）与发现（search/激活）；
 //     tools/post-execute 保留 streak 提醒
 //     与动态预算 gate；agent/turn-stopping 对未完成交接发出可回放 steer。
 
-//   - agent/turn-stopping：纯散文回合也会收到一次 gate steer，交接完成后状态解除。
+//   - agent/turn-stopping：纯散文回合也会收到一次 gate steer；交接完成后保持解锁，
+//     直到上下文降回预算内再次越界才重新上锁（v9，2026-12-04）。
 
 //   - 预算 = budgetRatioTiers 按窗口分档取比例（v1.2.21 完全动态化：有效窗口不套默认帽）；
 //     无窗口/无效窗口回退 absoluteCapTokens（默认 150K）；窗口经
@@ -214,35 +215,47 @@ function prunerThreshold(pruner, cfg) {
 
 // 卸载通道全集（v7 编曲保育）：lite 机械档 + 全部角色档 + goal。gate 对
 // 卸载通道对称放行——成员选择是编曲决策，成本机制不路由。
-const HANDOFF_TARGETS = new Set(['subagent_lite', 'subagent_dev', 'subagent_qa', 'subagent_reviewer', 'create_goal'])
+// v8（2026-12-04 kixdns 复盘）：新宿主的主力委派工具是 subagent /
+// subagent_cross / subagent_fork（无 _lite 后缀、恒异步）。旧枚举只认角色档，
+// gate 激活后模型若首选 subagent 会被当普通工具拒绝——每拒一次就得再烧一步才
+// 摸到白名单里的通道（实测 gate 期 4 次普通工具空转：bash×3 + wait_agent）。
+// 委派工具名必须整体覆盖，不能靠手写枚举追工具面。
+const HANDOFF_TARGETS = new Set([
+  'subagent',
+  'subagent_cross',
+  'subagent_fork',
+  'subagent_lite',
+  'subagent_dev',
+  'subagent_qa',
+  'subagent_reviewer',
+  'create_goal',
+])
+
+// 委派工具名族：宿主再增 subagent_* 变体（thinker/vision/…）时不必再改枚举——
+// 上面这次死锁的复发类就是「手写枚举落后于工具面」。gate 只认卸载，不认具体成员。
+const HANDOFF_NAME = /^subagent(?:_|$)/
+function isHandoffTool(name) {
+  const n = String(name || '')
+  return HANDOFF_TARGETS.has(n) || HANDOFF_NAME.test(n)
+}
 
 function transitionToolOf(exec) {
   const name = String(exec && exec.name || '')
-  if (HANDOFF_TARGETS.has(name)) return name
+  if (isHandoffTool(name)) return name
   if (name !== 'kix_capability_call') return undefined
   let args = exec && (exec.arguments ?? exec.args)
   if (typeof args === 'string') {
     try { args = JSON.parse(args) } catch { args = undefined }
   }
   const target = args && typeof args === 'object' ? String(args.tool || '') : ''
-  return HANDOFF_TARGETS.has(target) ? target : undefined
+  return isHandoffTool(target) ? target : undefined
 }
 
+// 新宿主派发恒为异步：没有 run_in_background 前台/后台形态，一次成功委派即
+// 卸载主线程 = 交接完成。再按参数判定会让这个硬门禁永远满足不了
+// （见 dsh-plugin/docs/porting.md）。是否成功由 post-execute 的终态决定。
 function transitionCompletesHandoff(exec) {
-  const transition = transitionToolOf(exec)
-  if (transition === 'create_goal') return true
-  if (!transition) return false
-
-  let args = exec && (exec.arguments ?? exec.args)
-  if (typeof args === 'string') {
-    try { args = JSON.parse(args) } catch { args = undefined }
-  }
-  if (String(exec && exec.name || '') === 'kix_capability_call') {
-    args = args && typeof args === 'object' ? args.arguments : undefined
-  }
-  // 新宿主无前台/后台之分：委派即卸载主线程 → 任一成功委派完成交接（见 dsh-plugin/docs/porting.md）。
-  void args
-  return true
+  return transitionToolOf(exec) !== undefined
 }
 
 // 只把完整 JSON envelope 当作状态；报告正文引用 {"ok":false} 不是执行失败。
@@ -309,22 +322,18 @@ function isHandoffDiscovery(exec) {
     try { args = JSON.parse(args) } catch { args = undefined }
   }
   const target = args && typeof args === 'object' ? String(args.tool || '') : ''
-  return HANDOFF_TARGETS.has(target) || target === 'goal'
+  return isHandoffTool(target) || target === 'goal'
 }
 
 function handoffText(st) {
   const trigger = st.handoffReason === 'context'
     ? `上下文已达到动态预算 ${Math.round(st.handoffBudget / 1000)}K tokens`
     : `动态上下文计量不可用，当前回合已达到兜底边界 ${st.handoffStep} 步`
-  return `kix-budget gate: 主会话 ${trigger}。机械/长任务交接是强制边界：完成一次 foreground 交接后 gate 自动解除——轻路径 subagent_lite（run_in_background:false）或 create_goal；重路径按编曲模型选 subagent_dev·subagent_qa·subagent_reviewer（foreground 完成即卸载；可先用 capability_search 发现参数）。成员选择是编曲决策，gate 只保证卸载发生。后台 spawn 不算完成。`
+  return `kix-budget gate: 主会话 ${trigger}。机械/长任务交接是强制边界：完成一次委派后 gate 自动解除——轻路径 subagent_lite 或 create_goal；重路径按编曲模型选 subagent·subagent_cross·subagent_fork 或角色档（dev·qa·reviewer；可先用 capability_search 发现参数）。成员选择是编曲决策，gate 只保证卸载发生。交接后保持解锁，直到上下文降回预算内再次越界才重新上锁。`
 }
 
 function handoffDenyText(st) {
-  return `${handoffText(st)} 当前工具调用已拒绝，原因：必须先完成一次 foreground 交接（lite/goal/dev·qa·reviewer 均可）。`
-}
-
-function backgroundTransitionDenyText(transition) {
-  return `kix-budget gate: 后台 ${transition} 分派被拒——后台 spawn 不卸载主线程，结果回流还会加重已溢出的上下文。请用 run_in_background:false 完成一次 foreground 交接（lite/goal/dev·qa·reviewer 均可解除 gate），或改用 create_goal。`
+  return `${handoffText(st)} 当前工具调用已拒绝，原因：必须先完成一次委派交接（subagent·lite·成员档·goal 均可）。`
 }
 
 function satisfyHandoff(st) {
@@ -424,7 +433,9 @@ module.exports = {
         st.advisedStreak = false
         st.advisedBudget = false
         st.handoffSteered = false
-        st.handoffSatisfied = false
+        // v9（2026-12-04 kixdns 复盘）：不再清零 handoffSatisfied——交接后保持解锁，
+        // 直到上下文真的降回预算内（compaction/prune）再越界才重新上锁。旧行为每回合
+        // 强制再委派一次，而委派本身并不缩小主线程上下文（实测 gate 期 4 次普通工具空转）。
         return
       }
       const d = event.data || {}
@@ -536,13 +547,9 @@ module.exports = {
       const st = stateFor(session.id)
       if (!st.handoffRequired) return next()
       const transition = transitionToolOf(exec)
-      // v7 编曲保育 ②（观察者实测修正）：gate 期拒绝后台 transition 启动——
-      // 后台 spawn 既不卸载主线程，其结果回流还会加重已溢出的上下文；且
-      // 64K 角色档后台循环空耗是最坏 8× 成本放大面。foreground 交接与
-      // 发现（capability_search / 激活）照常放行，成员选择仍归编曲决策。
-      if (transition && transition !== 'create_goal' && !transitionCompletesHandoff(exec)) {
-        return { kind: 'deny', reason: backgroundTransitionDenyText(transition) }
-      }
+      // 新宿主委派恒异步：不存在"后台 transition 被拒"这条分支（原判据
+      // run_in_background 已从工具面移除）。委派本身即卸载主线程，放行后由
+      // post-execute 的终态决定是否 satisfyHandoff。
       if (transition || isHandoffDiscovery(exec)) return next()
       return { kind: 'deny', reason: handoffDenyText(st) }
     })
@@ -569,9 +576,13 @@ module.exports = {
       if (st.handoffRequired && transition && completesHandoff && completed) satisfyHandoff(st)
       try {
         const contextTokens = contextTokensFor(session, st)
-        if (isMainAgent(agent) && !st.handoffRequired && !st.handoffSatisfied && contextTokens > 0) {
+        if (isMainAgent(agent) && contextTokens > 0 && (st.handoffSatisfied || !st.handoffRequired)) {
           const budget = await budgetFor(agent)
-          if (contextTokens >= budget) {
+          // v9（2026-12-04 kixdns 复盘）：交接完成后保持解锁；只有上下文真的降回预算内
+          // 才算压力解除（清 satisfied），下次越界才重新上锁。委派不缩小主线程上下文，
+          // 「每回合重新上锁」只会逼出重复委派（实测 gate 期 4 次普通工具空转）。
+          if (st.handoffSatisfied && contextTokens < budget) st.handoffSatisfied = false
+          if (!st.handoffRequired && !st.handoffSatisfied && contextTokens >= budget) {
             st.handoffRequired = true
             st.handoffReason = 'context'
             st.handoffStep = st.turnSteps
@@ -645,7 +656,6 @@ module.exports = {
     isHandoffDiscovery,
     handoffText,
     handoffDenyText,
-    backgroundTransitionDenyText,
     streakAdviceText,
     budgetAdviceText,
     contextAdviceText: budgetAdviceText,

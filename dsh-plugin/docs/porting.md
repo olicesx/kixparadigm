@@ -18,7 +18,7 @@
 | `{{cwd}}` prompt 变量移除 | persona 含「工作目录是 {{cwd}}」 | 构建期删除该句；工作目录由运行时上下文提供 |
 | `compaction-basic` 拒绝未知键 | 行带 `maxThresholdTokens`/`maxRetainTokens`（靠补丁加的绝对上限） | 构建期裁掉这两个键，保留原生 ratio 键 |
 | `tool-subagent-control` 合并 `list-agents`；官方自带 codex/claude-code 宿主行；`subagent_lite/thinker/vision/fork` 由 kix-focus 首用激活 | 这些各占一行 | 构建期丢弃（`scripts/build.mjs` 的 `DROPPED_ROWS`），低频档位改由 `host/kix-focus.js` 首用激活 |
-| 子代理派发恒为异步（无 `run_in_background:false` 前台形态），`kix-budget` 的 foreground 交接门禁满足不了 | run_in_background:false 完成交接 | 构建期补丁 `kix-budget.js`：一次成功委派即完成交接。该行本就 `disabled: true`（两档一致），补丁只保证**启用后**能用 |
+| 子代理派发恒为异步（无 `run_in_background:false` 前台形态），`kix-budget` 的交接门禁满足不了 | 交接判定读 `run_in_background`，且白名单是手写枚举 | 源码层：`transitionCompletesHandoff` 只问「是不是委派」，`subagent*` 前缀族（subagent / subagent_cross / subagent_fork / 角色档 / 未来变体）+ `create_goal` 全部算交接（原构建期补丁已删除；2026-12-04 kixdns 复盘：白名单漏了 `subagent` 族 → gate 激活期首选 `subagent` 会被拒、每拒一次多烧一步，且源码/测试/文案与 dist 补丁语义分叉，故收敛回源码）。该行本就 `disabled: true`（两档一致） |
 | `probe` 直接 `spawn` python，绕过会话沙箱/审批/门禁 | — | `host/kix-probe.js` 把同一段 Python（base64 传递）交给宿主 `bash`/`pwsh` 工具执行，沿用会话权限与全部门禁 |
 
 ## 完整移植清单（与默认档/经典档逐行对齐）

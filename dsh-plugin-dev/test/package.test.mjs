@@ -87,3 +87,28 @@ test('纯预构建：无 scripts / 无 devDependencies / 无运行时依赖', ()
   assert.equal(manifest.dependencies, undefined)
   for (const name of Object.keys(manifest.peerDependencies)) assert.equal(manifest.peerDependenciesMeta[name].optional, true)
 })
+
+// 文案与挂载状态一致（2026-12-04 kixdns 复盘）：classic 档实际挂着 kix-budget 硬 gate，
+// 构建期 persona 改写却照抄默认档的「本部署未启用」——模型撞 deny 时世界模型是错的。
+// 不变量：persona 宣称未启用 ⇔ 该档 kix-budget 行 disabled。
+test('主会话预算 persona 与 kix-budget 挂载状态一致', () => {
+  for (const preset of presets) {
+    const rows = [...walk(preset.config.plugins)]
+    const budget = rows.find((row) => row.id === 'kix-budget')
+    assert.ok(budget, `${preset.config.id}: 缺 kix-budget 行`)
+    // 只看生效的 persona 行（disabled 行由 transformRows 丢弃，不喂给模型）
+    const personas = rows.filter((row) => row.name === '@deepseek-ai/dsh-persona' && row.disabled !== true)
+    const text = personas
+      .map((row) => {
+        const prefix = row.config && row.config.prefix
+        return Array.isArray(prefix) ? prefix.join('\n') : String(prefix || '')
+      })
+      .join('\n')
+    const claimsOff = text.includes('hard gate 本部署未启用')
+    const disabled = budget.disabled === true
+    // 只卡危险方向：硬 gate 真挂着时，生效 persona 不得宣称「本部署未启用」。
+    // 反向不强制——disabled 档完全不提 gate 也是真话。
+    if (!disabled) assert.equal(claimsOff, false, `${preset.config.id}: kix-budget 已挂载，persona 不得宣称未启用`)
+    assert.ok(text.length > 0, `${preset.config.id}: 缺生效 persona 文本`)
+  }
+})

@@ -105,7 +105,7 @@
       - prompt 标 [EFFORT]+[BUDGET]；观察集群按未解决信息缺口扩展，不用固定票数决定人数，也不因 APPROVE/失败调用补派。
       - 禁轮询空转：仍有独立工作才后台；会改变实现的 design observer 必须在编码前结算。final/verification 用 review epoch 冻结 artifact；树内最后一个 child 结算后解锁，编辑即让旧证据失效。派发 prompt 带绝对路径+版本锚+禁读清单；job_output/list_agents 取 terminal 结果即走；sleep 只用于测试/退避/等锁。
       - 子代理结果单通道：小结果 final-only 完整回流，勿再 report 全文；大结果写完整 artifact，final 只回绝对路径+结论+状态。结构化回流优先 outputSchema；结论复用查 progress.md/memories。
-      - 主会话预算：hard gate 本部署未启用——长会话按窗口规模自觉提前 foreground 交接（轻路径 lite/goal、重路径成员档均可承接）；后台 spawn 不算完成。
+      - 主会话预算：hard gate 本部署未启用——长会话按窗口规模自觉提前交接（轻路径 lite/goal、重路径成员档均可承接）。
       - 子代理 effort（v5.11）：显式 complexity:/effort/档位/maxTokens 标注优先；未标则按 prompt 复杂度自动定档。
 
       ## DSH 适配

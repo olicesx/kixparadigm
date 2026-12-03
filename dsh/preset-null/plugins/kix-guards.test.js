@@ -630,6 +630,56 @@ async function softCase(label, name, args) {
     })(), false)
     check('commit：非仓库 cwd + 无 cd/-C → allow（fail-safe 不误拦）', await dispatchIn(nonRepo, 'pwsh', { command: 'git commit -am "test"' }), false)
     check('commit：message 含 push/main 字样 → allow（v3 消息域不误拦，分支检查放行）', await dispatchIn(gitRepo, 'pwsh', { command: 'git commit -m "push main docs"' }), false)
+
+    // ══ v16（2026-12-04 kixdns 实锤）：冷启动 warn 只在「有 sprint 文档但缺字段」时出现 ══
+    // 事故形态：普通 PR 流仓库（无 docs/.kixpower-*）每次 commit 都 warn「冷启动默认 3」，
+    // 同一小时 5 条噪音；而真正的部署缺陷（有文档没写 commit_budget）反而被噪音淹没。
+    {
+      const warns = []
+      const lw = {}
+      plugin.apply({
+        logger: { info() {}, warn(msg) { warns.push(String(msg)) }, error() {} },
+        get: () => undefined,
+        on(ev, cb) { (lw[ev] ||= []).push(cb) },
+      })
+      git(['checkout', '-q', '-b', 'plain-nodocs'], gitRepo)
+      const decision = await lw['tools/pre-execute'][0](
+        { name: 'pwsh', arguments: { command: 'git commit -am "x"' }, token: 't', callId: 'cold-1', agent: { id: 'cold-agent', session: { header: { cwd: gitRepo } } } },
+        () => Promise.resolve({ kind: 'allow' }),
+      )
+      check('v16 无 sprint 文档：feature 分支 commit 放行', decision, false)
+      const coldWarns = warns.filter((w) => w.includes('冷启动'))
+      console.log(`${coldWarns.length === 0 ? 'PASS' : 'FAIL'}  v16 无 sprint 文档：不再 warn「冷启动默认」（实测 ${coldWarns.length} 条）`)
+      coldWarns.length === 0 ? passed++ : failed++
+
+      // 反向：有 sprint 文档但缺 blast_radius.commit_budget → 必须仍 warn（不静默漏报）
+      const repo2 = fsg.mkdtempSync(path.join(os.tmpdir(), 'kix-guards-nobudget-'))
+      git(['init', '-q'], repo2)
+      git(['checkout', '-q', '-b', 'feature'], repo2)
+      git(['config', 'user.email', 't@kix.local'], repo2)
+      git(['config', 'user.name', 'kix-test'], repo2)
+      fsg.mkdirSync(path.join(repo2, 'docs', 'sprint-1'), { recursive: true })
+      fsg.writeFileSync(path.join(repo2, 'docs', '.kixpower-current-sprint'), '1')
+      fsg.writeFileSync(path.join(repo2, 'docs', 'sprint-1', 'progress.md'), '---\nstatus: running\n---\n')
+      fsg.writeFileSync(path.join(repo2, 'a.txt'), '1')
+      git(['add', 'a.txt'], repo2)
+      git(['commit', '-qm', 'init'], repo2)
+      const warns2 = []
+      const lw2 = {}
+      plugin.apply({
+        logger: { info() {}, warn(msg) { warns2.push(String(msg)) }, error() {} },
+        get: () => undefined,
+        on(ev, cb) { (lw2[ev] ||= []).push(cb) },
+      })
+      await lw2['tools/pre-execute'][0](
+        { name: 'pwsh', arguments: { command: 'git commit -am "x"' }, token: 't', callId: 'nb-1', agent: { id: 'nb-agent', session: { header: { cwd: repo2 } } } },
+        () => Promise.resolve({ kind: 'allow' }),
+      )
+      const hit = warns2.some((w) => w.includes('缺少 blast_radius.commit_budget'))
+      console.log(`${hit ? 'PASS' : 'FAIL'}  v16 有 sprint 文档但缺 commit_budget：仍 warn（不静默漏报）`)
+      hit ? passed++ : failed++
+      fsg.rmSync(repo2, { recursive: true, force: true })
+    }
     fsg.rmSync(gitRepo, { recursive: true, force: true })
     fsg.rmSync(nonRepo, { recursive: true, force: true })
   }

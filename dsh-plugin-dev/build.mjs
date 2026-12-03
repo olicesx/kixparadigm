@@ -106,13 +106,6 @@ const PATCHES = {
       replace: '',
     },
   ],
-  'kix-budget.js': [
-    {
-      why: '新宿主派发恒为异步（无 run_in_background:false 前台形态）；一次成功委派即卸载了主线程 = 交接完成，否则这个硬门禁（启用时）永远满足不了',
-      find: '  return Boolean(args && typeof args === \'object\' && args.run_in_background === false)',
-      replace: '  // 新宿主无前台/后台之分：委派即卸载主线程 → 任一成功委派完成交接（见 dsh-plugin/docs/porting.md）。\n  void args\n  return true',
-    },
-  ],
   'execution-result.cjs': [
     {
       why: '前台命令超时会转后台（kind: promoted），与 background 同为未终态',
@@ -149,9 +142,9 @@ const PERSONA_EDITS = {
       replace: CARRIER_LINE + '长目标→goal；先规划→plan mode；长命令→后台 job；deny→停。不设配额。',
     },
     {
-      why: '派发恒为异步激活，foreground 交接不存在 → kix-budget 硬门禁无法满足，本包不挂',
+      why: '本档的 kix-budget 行未 disabled（真挂着硬 gate），旧文案说「foreground 交接」而宿主没有该形态；改成与挂载状态一致的描述（交接后保持解锁、再次越界才重新上锁，避免模型把 deny 当故障反复试）',
       find: /- 主会话预算（㉑-㉕）：[^\n]*/,
-      replace: '- 主会话预算：hard gate 本部署未启用——长会话按窗口规模自觉提前交接（轻路径 lite/goal、重路径成员档均可承接）。',
+      replace: '- 主会话预算（㉑-㉕）：本档挂了 kix-budget 硬 gate——动态窗口与 usage/tokenMeter 有效时按 token 分档预算，任一计量面缺失时才用 150K/41 步 fallback。越限后未委派的工具调用会被 deny；完成任一次委派（subagent·lite·成员档·create_goal）即解除并保持解锁，直到上下文降回预算内再次越界才重新上锁（只保证卸载，不干预成员选择）。deny 不是故障。',
     },
     {
       why: '子代理结果以完成通知回流，不经 job_output',

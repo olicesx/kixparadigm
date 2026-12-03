@@ -12,8 +12,9 @@
 //     回合走 turn-stopping steer 通道
 //   - 急剪：单结果超过宿主字符阈值或 ctx ≥ 50% 预算 → pre-step 调 pruneSession
 //   - 主会话 context>动态预算，或动态计量不可用且 step>40 → 硬门禁，
-//     foreground 交接（lite/goal/dev·qa·reviewer）解除；gate 期后台 transition 被拒
-//   - turn/start 重置回合内状态
+//     任一次成功委派（subagent 族 / lite / 角色档 / create_goal）即当回合解除；
+//     宿主派发恒异步，无 foreground / 后台形态之分
+//   - turn/start 重置回合内计数（交接解锁态保留：v9 起不再每回合重新上锁）
 // 运行：node plugins/kix-budget.test.js
 
 const path = require('node:path')
@@ -95,18 +96,27 @@ check('read 工具 → 只读', I.isReadOnlyTool('read', {}) === true)
 check('bash cat → 只读', I.isReadOnlyTool('bash', { command: 'cat f' }) === true)
 check('bash npm install → 非只读', I.isReadOnlyTool('bash', { command: 'npm install' }) === false)
 check('edit 工具 → 非只读', I.isReadOnlyTool('edit', {}) === false)
-check('background lite 不完成交接', I.transitionCompletesHandoff({ name: 'subagent_lite', arguments: { run_in_background: true } }) === false)
-check('foreground lite 完成交接', I.transitionCompletesHandoff({ name: 'subagent_lite', arguments: { run_in_background: false } }) === true)
-check('proxy foreground lite 完成交接', I.transitionCompletesHandoff({ name: 'kix_capability_call', arguments: { tool: 'subagent_lite', arguments: { run_in_background: false } } }) === true)
+// v8 宿主契约（2026-12-04 kixdns 实锤）：委派恒异步，run_in_background 已从工具面
+// 移除；一次成功委派即卸载主线程 = 交接完成，参数不再参与判定。
+check('lite 委派完成交接（无前台/后台形态）', I.transitionCompletesHandoff({ name: 'subagent_lite', arguments: {} }) === true)
+check('旧 run_in_background:true 参数不再否决交接', I.transitionCompletesHandoff({ name: 'subagent_lite', arguments: { run_in_background: true } }) === true)
+check('proxy lite 完成交接', I.transitionCompletesHandoff({ name: 'kix_capability_call', arguments: { tool: 'subagent_lite', arguments: {} } }) === true)
 check('create_goal 完成交接', I.transitionCompletesHandoff({ name: 'create_goal', arguments: {} }) === true)
+check('非委派工具不算交接', I.transitionCompletesHandoff({ name: 'read', arguments: {} }) === false)
 
 // ── v7 编曲保育（2026-08-19）：gate 定价中立，不干预成员选择 ─────────────
 check('HANDOFF_TARGETS 含全部角色档', I.HANDOFF_TARGETS.has('subagent_dev') && I.HANDOFF_TARGETS.has('subagent_qa') && I.HANDOFF_TARGETS.has('subagent_reviewer'))
-check('foreground dev 完成交接', I.transitionCompletesHandoff({ name: 'subagent_dev', arguments: { run_in_background: false } }) === true)
-check('foreground qa 完成交接', I.transitionCompletesHandoff({ name: 'subagent_qa', arguments: { run_in_background: false } }) === true)
-check('foreground reviewer 完成交接', I.transitionCompletesHandoff({ name: 'subagent_reviewer', arguments: { run_in_background: false } }) === true)
-check('background dev 不完成交接', I.transitionCompletesHandoff({ name: 'subagent_dev', arguments: { run_in_background: true } }) === false)
-check('proxy foreground qa 完成交接', I.transitionCompletesHandoff({ name: 'kix_capability_call', arguments: { tool: 'subagent_qa', arguments: { run_in_background: false } } }) === true)
+// 漏掉它们，gate 激活期模型调 subagent 会被当普通工具拒绝（kixdns 复盘：gate 期普通工具空转 4 次）。
+check('HANDOFF_TARGETS 含宿主主力委派工具', I.HANDOFF_TARGETS.has('subagent') && I.HANDOFF_TARGETS.has('subagent_cross') && I.HANDOFF_TARGETS.has('subagent_fork'))
+check('subagent 完成交接', I.transitionCompletesHandoff({ name: 'subagent', arguments: { description: 'x', prompt: 'y' } }) === true)
+check('subagent_cross 完成交接', I.transitionCompletesHandoff({ name: 'subagent_cross', arguments: {} }) === true)
+// 前缀族：宿主再增 subagent_* 变体不必改枚举（本次死锁的复发类）
+check('未来变体 subagent_thinker 也算交接', I.transitionCompletesHandoff({ name: 'subagent_thinker', arguments: {} }) === true)
+check('非委派名字不被前缀误伤', I.transitionToolOf({ name: 'subagentish', arguments: {} }) === undefined)
+check('dev 完成交接', I.transitionCompletesHandoff({ name: 'subagent_dev', arguments: {} }) === true)
+check('qa 完成交接', I.transitionCompletesHandoff({ name: 'subagent_qa', arguments: {} }) === true)
+check('reviewer 完成交接', I.transitionCompletesHandoff({ name: 'subagent_reviewer', arguments: {} }) === true)
+check('proxy qa 完成交接', I.transitionCompletesHandoff({ name: 'kix_capability_call', arguments: { tool: 'subagent_qa', arguments: {} } }) === true)
 check('gate 期角色档激活属于发现（放行不 deny）', I.isHandoffDiscovery({ name: 'kix_tool_activate', arguments: { tool: 'subagent_dev' } }) === true)
 check('gate 期 goal 激活仍属发现', I.isHandoffDiscovery({ name: 'kix_tool_activate', arguments: { tool: 'goal' } }) === true)
 check('gate 期无关激活不属于发现', I.isHandoffDiscovery({ name: 'kix_tool_activate', arguments: { tool: 'browser' } }) === false)
@@ -118,8 +128,11 @@ check('gate 期无关激活不属于发现', I.isHandoffDiscovery({ name: 'kix_t
   check('streak 判断留主线程且不重复', streak.includes('判断与编排留在主线程') && streak.includes('本回合不再重复提醒') === true)
   check('streak 不点名成员', routed.test(streak) === false)
 }
-check('文案含重路径菜单（gate）', I.handoffText({ handoffReason: 'context', handoffBudget: 400000, handoffStep: 41 }).includes('subagent_dev') === true)
-check('文案中立声明（gate）', I.handoffText({ handoffReason: 'context', handoffBudget: 400000, handoffStep: 41 }).includes('成员选择是编曲决策') === true)
+const gateMenu = I.handoffText({ handoffReason: 'context', handoffBudget: 400000, handoffStep: 41 })
+check('文案含重路径菜单（gate）', ['subagent', 'subagent_cross', 'subagent_fork', 'dev·qa·reviewer'].every((k) => gateMenu.includes(k)) === true)
+// v8：宿主没有 run_in_background / foreground 形态，文案再教它只会烧步数
+check('文案不再教宿主不存在的参数（v8）', gateMenu.includes('run_in_background') === false && gateMenu.includes('foreground') === false)
+check('文案中立声明（gate）', gateMenu.includes('成员选择是编曲决策') === true)
 {
   const ctxAdvice = I.contextAdviceText(420000, 400000)
   const routed = /(?:subagent_)?(?:lite|dev|qa|reviewer)|create_goal|\bgoal\b|kixpower|capability_call|capability_search/
@@ -220,26 +233,41 @@ async function main() {
   check('ctx 430K ≥ 动态预算 400K：注入 gate', typeof tb === 'string' && tb.includes('kix-budget gate') && tb.includes('create_goal'))
   check('普通工具被 gate 拒绝', (await preGate(mainAgent, 'read', {})).kind === 'deny')
   check('unrelated capability_call 参数仅提及 lite 仍被 gate 拒绝', (await preGate(mainAgent, 'kix_capability_call', { tool: 'web_search', arguments: { query: 'subagent_lite usage' } })).kind === 'deny')
-  const backgroundLite = { tool: 'subagent_lite', arguments: { run_in_background: true } }
-  check('gate 期 background lite transition 被拒（结果回流加重溢出）', (await preGate(mainAgent, 'kix_capability_call', backgroundLite)).kind === 'deny')
-  const foregroundLite = { tool: 'subagent_lite', arguments: { run_in_background: false } }
-  await postExec(mainAgent, 'kix_capability_call', foregroundLite, { isError: false, value: { ok: true }, content: [{ type: 'text', text: '{"ok":true}' }] })
-  check('foreground lite 完整回流后解除 gate', (await preGate(mainAgent, 'read', {})).kind === 'allow')
+  // v8（2026-12-04 kixdns 实锤）：宿主已无前台/后台形态——带旧 run_in_background
+  // 参数的委派照常放行（委派即卸载主线程），且宿主主力委派工具必须被认作交接，
+  // 否则上下文越界后主线程永久死锁（实测 7 次拒绝 / 5 次 subagent 调用）。
+  const legacyLite = { tool: 'subagent_lite', arguments: { run_in_background: true } }
+  check('gate 期带旧 run_in_background 的 lite 仍放行（委派即卸载）', (await preGate(mainAgent, 'kix_capability_call', legacyLite)).kind === 'allow')
+  check('gate 期 subagent 放行（此前不在白名单 → 会被拒）', (await preGate(mainAgent, 'subagent', { description: 'x', prompt: 'y' })).kind === 'allow')
+  check('gate 期 subagent_cross 放行', (await preGate(mainAgent, 'subagent_cross', { description: 'x', prompt: 'y' })).kind === 'allow')
+  check('gate 期 subagent_fork 放行', (await preGate(mainAgent, 'subagent_fork', { prompt: 'y' })).kind === 'allow')
+  check('gate 期非委派工具仍被拒（gate 未被放空）', (await preGate(mainAgent, 'bash', { command: 'cat x' })).kind === 'deny')
+  const liteCall = { tool: 'subagent_lite', arguments: {} }
+  await postExec(mainAgent, 'kix_capability_call', liteCall, { isError: false, value: { ok: true }, content: [{ type: 'text', text: '{"ok":true}' }] })
+  check('lite 完整回流后解除 gate', (await preGate(mainAgent, 'read', {})).kind === 'allow')
 
-  // ── v7 编曲保育（管线级）：角色档分派在 gate 下对称可达 ─────────────────
+  // ── v9（2026-12-04 kixdns 复盘）：交接后保持解锁，直到上下文降回预算内再越界 ──
   listeners['session/event'][0](mainAgent.session, { type: 'turn/start', data: { turn: 4 } })
   listeners['session/event'][0](mainAgent.session, {
     type: 'assistant/message',
     data: { usage: { inputTokens: 250000, cacheReadTokens: 180000 } },
   })
   await postExec(mainAgent, 'edit', { file_path: 'y' })
-  check('gate 重新激活', (await preGate(mainAgent, 'read', {})).kind === 'deny')
+  check('新回合不重新上锁（交接后保持解锁）', (await preGate(mainAgent, 'read', {})).kind === 'allow')
+  // 上下文降回预算内（compaction/prune 形态）→ 压力解除记账，但保持解锁
+  listeners['session/event'][0](mainAgent.session, { type: 'assistant/message', data: { usage: { inputTokens: 60000, cacheReadTokens: 20000 } } })
+  await postExec(mainAgent, 'bash', { command: 'cat y' })
+  check('降回预算内仍解锁（不逼委派）', (await preGate(mainAgent, 'read', {})).kind === 'allow')
+  // 再次越界 → 重新上锁并注入 gate
+  listeners['session/event'][0](mainAgent.session, { type: 'assistant/message', data: { usage: { inputTokens: 250000, cacheReadTokens: 180000 } } })
+  const rearmDecision = await postExec(mainAgent, 'bash', { command: 'cat y' })
+  check('降回后再次越界 → 重新上锁并注入 gate', (await preGate(mainAgent, 'read', {})).kind === 'deny' && typeof appendedText(rearmDecision) === 'string')
   check('gate 期角色档激活（发现）放行', (await preGate(mainAgent, 'kix_tool_activate', { tool: 'subagent_dev' })).kind === 'allow')
-  const backgroundDev = { tool: 'subagent_dev', arguments: { run_in_background: true } }
-  check('gate 期 background dev transition 被拒（防 64K 角色档后台空耗）', (await preGate(mainAgent, 'kix_capability_call', backgroundDev)).kind === 'deny')
-  const foregroundDev = { tool: 'subagent_dev', arguments: { run_in_background: false } }
-  await postExec(mainAgent, 'kix_capability_call', foregroundDev, { isError: false, value: { ok: true }, content: [{ type: 'text', text: '{"ok":true}' }] })
-  check('foreground dev 完整回流后解除 gate（管线级）', (await preGate(mainAgent, 'read', {})).kind === 'allow')
+  const legacyDev = { tool: 'subagent_dev', arguments: { run_in_background: true } }
+  check('gate 期带旧 run_in_background 的 dev 仍放行（角色档对称可达）', (await preGate(mainAgent, 'kix_capability_call', legacyDev)).kind === 'allow')
+  const devCall = { tool: 'subagent_dev', arguments: {} }
+  await postExec(mainAgent, 'kix_capability_call', devCall, { isError: false, value: { ok: true }, content: [{ type: 'text', text: '{"ok":true}' }] })
+  check('dev 完整回流后解除 gate（管线级）', (await preGate(mainAgent, 'read', {})).kind === 'allow')
   const nestedAgent = makeAgent('s-nested', 'zai-coding-cn', 'glm-5.3')
   listeners['session/event'][0](nestedAgent.session, { type: 'turn/start', data: { turn: 1 } })
   await preStep(nestedAgent, 41)
@@ -260,15 +288,17 @@ async function main() {
   check('session event 成功配对解除 gate', (await preGate(eventAgent, 'read', {})).kind === 'allow')
 
   console.log('== turn-stopping steer 通道 ==')
-  listeners['session/event'][0](mainAgent.session, { type: 'turn/start', data: { turn: 3 } })
-  listeners['session/event'][0](mainAgent.session, {
+  // 未交接过的新会话：纯散文回合越界由 turn-stopping 兜底上锁并 steer
+  const proseAgent = makeAgent('s-prose', 'zai-coding-cn', 'glm-5.3')
+  listeners['session/event'][0](proseAgent.session, { type: 'turn/start', data: { turn: 1 } })
+  listeners['session/event'][0](proseAgent.session, {
     type: 'assistant/message',
     data: { usage: { inputTokens: 410000, cacheReadTokens: 5000 } },
   })
-  await listeners['agent/turn-stopping'][0]({ agent: mainAgent, turn: 3 })
-  check('纯散文回合超预算（415K ≥ 400K）→ steer 一次', mainAgent.steered.length === 1 && mainAgent.steered[0].content[0].text.includes('kix-budget'))
-  await listeners['agent/turn-stopping'][0]({ agent: mainAgent, turn: 3 })
-  check('同回合不重复 steer', mainAgent.steered.length === 1)
+  await listeners['agent/turn-stopping'][0]({ agent: proseAgent, turn: 1 })
+  check('纯散文回合超预算（415K ≥ 400K）→ steer 一次', proseAgent.steered.length === 1 && proseAgent.steered[0].content[0].text.includes('kix-budget'))
+  await listeners['agent/turn-stopping'][0]({ agent: proseAgent, turn: 1 })
+  check('同回合不重复 steer', proseAgent.steered.length === 1)
   const lowAgent = makeAgent('s-low', 'zai-coding-cn', 'glm-5.3')
   listeners['session/event'][0](lowAgent.session, { type: 'turn/start', data: { turn: 1 } })
   listeners['session/event'][0](lowAgent.session, {

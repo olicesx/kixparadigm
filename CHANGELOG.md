@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.3.24（2026-12-04）kixdns 复盘：交接门禁世界模型对齐 + 交接后保持解锁
+
+**背景**：kixdns 项目的一次经典档会话（`kixparadigm-classic`，419K 上下文）里，主线程在 `kix-budget` 交接硬门禁触发后反复被拒。逐事件复算（3690 条 session 记录）得到实测形态：gate 期共 **4 次普通工具被拒**（`bash`×3 + `wait_agent`×1，分布在 turn 8/10/11/13），而每次委派都成功——**不是死锁**；`subagent` 的 4 次调用全部发生在 gate 触发之前（seq 238–244）。真实摩擦来自 `turn/start` 把 `handoffSatisfied` 清零：超预算会话每个新回合都必须先委派一次才能干活，而委派本身并不缩小主线程上下文。首版归因（"白名单漏 `subagent` 导致死锁"）被独立 reviewer 的反证推翻，已按复算结果改正（错误归因也未残留在任何注释/文档里）。
+
+**修法**：
+
+- **交接后保持解锁（v9 语义）**：`turn/start` 不再清零 `handoffSatisfied`；只有在 post-execute 观测到上下文真的降回预算内（compaction/prune）才清账，下次越界重新上锁。同类压力不再每回合逼出重复委派。
+- **委派工具名族全覆盖**：`HANDOFF_TARGETS` 补 `subagent`/`subagent_cross`/`subagent_fork`，并引入 `/^subagent(?:_|$)/` 前缀谓词（`isHandoffTool`）——宿主再增变体不必改枚举；`isHandoffDiscovery` 同谓词，gate 期激活不再误拒。
+- **源码/dist/测试/文案语义收敛**：判定从构建期补丁移回源码，删除 `dsh-plugin-dev/build.mjs` 的 `kix-budget.js` 补丁条目；gate 文案去掉宿主不存在的 `run_in_background:false` / "foreground" / "后台 spawn"。
+- **classic 档 persona 说真话**：该档 `kix-budget` 行本就未 disabled（真挂着硬 gate），构建期 persona 却照抄默认档的"hard gate 本部署未启用"——模型撞 deny 时世界模型是错的。改为"已挂载 + 交接后保持解锁、再次越界才重新上锁 + deny 不是故障"，并新增不变量测试（挂载时 persona 不得宣称未启用）。
+- **kix-guards 冷启动预算 warn 降噪**：仅"有 sprint 文档但缺 `blast_radius.commit_budget`"才 warn（实测普通 PR 流仓库同一小时 5 条噪音）；空 `progress.md` 不再因 falsy 静默漏报。
+- **`dsh-plugin/docs/porting.md`** 对应行更新（原文写的是已删除的构建期补丁）。
+
+**验证**：`kix-budget.test.js` 136 passed / 0 failed；`kix-guards.test.js` 292 passed / 0 failed；`adapters`+`package` 22 passed；`verify:dist` 128 文件与源一致；四副本（`dsh/preset`、`preset-classic`、`preset-null`、`en/preset-classic-en`）md5 全等；改动 21 个 JS 文件 `node --check` 全绿 + 两个 YAML 解析通过。预存失败已与干净 HEAD 逐项对照：插件套件 `kix-consistency`/`kix-focus`（zh 72/75、en 34/37）、根套件 5 项（sync/runtime-resolve）、`check-dsh-consistency` 7 项（en/bridge 未同步）在 HEAD 上同样失败，本版未新增失败。**独立复核**：subagent_reviewer 只读结算（A/B/C 三主张逐条 PASS + 反证一条，已修复其发现的三处残留）。**未验证项**（诚实清单）：重启后实际加载未实测（插件启动期挂载，需重启宿主）；宿主侧 `agent/disposed listener threw: TypeError ... 'catch'`（`pluginId: include:agent`，本仓零处注册）属宿主问题，另开线。
+
 ## v1.3.23（2026-10-02）融入审计哲学闭环：双源契约判据 / 簇漂移收敛 / 判决补齐（C1-C6 + A 表全落地）
 
 **背景**：双路独立审计（全包清单 149 包 README + 范式对抗审查，三方交叉）发现融入面的缺口集中在**元层**：契约双源矛盾（三连踩旧伤）、变体簇漂移、承载层指针朽坏、判决过期/缺失。本版按范式自身教义逐项闭环——机械承诺给机械承载、语义承诺给单源契约、决策给留痕与可证伪，不新增未经复杂度论证的机制（无新插件、无新检测器）。
