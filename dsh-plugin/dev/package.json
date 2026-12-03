@@ -1,0 +1,17 @@
+{
+  "name": "dsh-plugin-kixparadigm-dev",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "kixParadigm DSH 插件的构建与测试工具（不随发布包分发；dsh-plugin/ 是纯预构建发布包）",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node --test test/adapters.test.mjs test/package.test.mjs",
+    "verify:dist": "node verify-dist.mjs",
+    "e2e": "node test/e2e/run.mjs",
+    "e2e:desktop": "node test/e2e/desktop.mjs"
+  },
+  "devDependencies": {
+    "js-yaml": "^4.1.0"
+  }
+}

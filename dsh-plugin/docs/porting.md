@@ -38,10 +38,13 @@
 
 ## 验证
 
-- `test/adapters.test.mjs`：`host/` 各适配层的单元测试（mock ctx）。
-- `test/package.test.mjs`：产物自检（patch 结构、无宿主已移除键、市场 `safeBundlePatch` 兼容、展示元数据、memory 与默认档一致）。
-- `test/e2e/run.mjs`：在隔离 `DSH_HOME` 里用 `dsh plugin add` 真装、启动真实宿主、脚本化厂商跑 18 个场景逐条断言。
-- `test/e2e/desktop.mjs`：同一套场景跑在 **DSH Desktop 自己的 Host 进程**里，安装走 Desktop 打包的 pnpm（与社区市场同路径）。
+开发工具在 `dsh-plugin/dev/`（`dsh-plugin/` 本身是纯预构建发布包，无 scripts/devDeps，以免 GitHub codeload 安装触发 pnpm 的构建授权闸）。
+
+- `dev/test/adapters.test.mjs`：`host/` 各适配层的单元测试（mock ctx）。
+- `dev/test/package.test.mjs`：产物自检（patch 结构、无宿主已移除键、市场 `safeBundlePatch` 兼容、**纯预构建：无 scripts/devDeps**、展示元数据、memory 与默认档一致）。
+- `dev/test/e2e/run.mjs`：在隔离 `DSH_HOME` 里用 `dsh plugin add` 真装、启动真实宿主、脚本化厂商跑 18 个场景逐条断言。
+- `dev/test/e2e/desktop.mjs`：同一套场景跑在 **DSH Desktop 自己的 Host 进程**里，安装走 Desktop 打包的 pnpm（与社区市场同路径）。
+- `dev/test/e2e/github.mjs`：从 GitHub 子目录地址经 Desktop 安装路径装一次，验证一键安装放行。
 - `../dsh/vision-bridge/verify.mjs`：装 vision-bridge、启动真实宿主，确认两个 HTTP 路由注册上（对照未注册路由为 404）。
 
 端到端已在 DSH `0.2.2-rc.5` 与 `0.2.3-alpha.3`（分别对应 Desktop 稳定档与 beta/next 档）以及 Desktop Next Host 上通过。

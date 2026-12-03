@@ -54,8 +54,13 @@ dsh plugin --profile web add https://github.com/tuoro/kixparadigm/tree/main/dsh-
 
 ## 开发
 
+`dsh-plugin/` 是纯预构建发布包（无 `scripts`/`devDependencies`，这样 GitHub 一键装不被 pnpm 的构建闸拦下）；构建与测试工具在 `dsh-plugin/dev/`：
+
 ```bash
-npm test                                      # 构建 + 单元/产物断言
+cd dev && npm install                 # 装构建工具（js-yaml）
+npm run build                         # 从源重建 ../dist（改了源后要提交 dist）
+npm run verify:dist                   # 校验已提交的 dist 与源一致（防漂移）
+npm test                              # build + 单元/产物断言
 node test/e2e/run.mjs <含 node_modules/@deepseek-ai/dsh 的目录>   # 真实宿主端到端
 node test/e2e/desktop.mjs <已构建的 dsh-desktop-next 目录>        # DSH Desktop Host 进程内端到端
 ```

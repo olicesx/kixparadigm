@@ -54,8 +54,13 @@ Restart `dsh web` and pick the mode.
 
 ## Development
 
+`dsh-plugin/` is a pure prebuilt package (no `scripts`/`devDependencies`, so a GitHub one-click install is not blocked by pnpm's build gate); the build and test tooling lives in `dsh-plugin/dev/`:
+
 ```bash
-npm test
+cd dev && npm install                 # install build tooling (js-yaml)
+npm run build                         # rebuild ../dist from source (commit dist after source changes)
+npm run verify:dist                   # assert the committed dist matches source (drift guard)
+npm test                              # build + unit/package assertions
 node test/e2e/run.mjs <dir containing node_modules/@deepseek-ai/dsh>
 node test/e2e/desktop.mjs <built dsh-desktop-next dir>
 ```

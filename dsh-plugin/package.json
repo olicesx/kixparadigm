@@ -47,11 +47,6 @@
     "node": ">=24",
     "dsh": "^0.2.2-rc.5"
   },
-  "scripts": {
-    "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs && node --test test/*.test.mjs",
-    "verify:dist": "node scripts/verify-dist.mjs"
-  },
   "peerDependencies": {
     "@deepseek-ai/dsh-tool-goal": ">=0.2.2-rc.5 <0.3.0-0",
     "@deepseek-ai/dsh-tool-subagent": ">=0.2.2-rc.5 <0.3.0-0"
@@ -63,8 +58,5 @@
     "@deepseek-ai/dsh-tool-subagent": {
       "optional": true
     }
-  },
-  "devDependencies": {
-    "js-yaml": "^4.1.0"
   }
 }

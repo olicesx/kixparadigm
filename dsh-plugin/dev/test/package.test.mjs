@@ -7,7 +7,7 @@ import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import yaml from 'js-yaml'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const schema = yaml.DEFAULT_SCHEMA.extend([new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: (source) => ({ js: source }) })])
 const presets = yaml.load(fs.readFileSync(path.join(ROOT, manifest.dsh.bundle.patch), 'utf8'), { schema })[0].insert
@@ -78,8 +78,12 @@ test('展示元数据：中英标题与描述', () => {
   assert.ok(fs.statSync(path.join(ROOT, 'icon.svg')).size < 256 * 1024)
 })
 
-test('不带安装脚本与宿主运行时依赖', () => {
-  for (const hook of ['preinstall', 'install', 'postinstall']) assert.equal(manifest.scripts[hook], undefined)
+test('纯预构建：无 scripts / 无 devDependencies / 无运行时依赖', () => {
+  // GitHub(codeload) 安装的前提：发布包不含任何 scripts 或 devDependencies，
+  // 否则 pnpm 对 git 依赖触发「构建授权」闸、弹「放行构建脚本」而非一键装。
+  // 构建工具在 dsh-plugin/dev/（私有，不随包）。
+  assert.equal(manifest.scripts, undefined, 'package.json 不应有 scripts')
+  assert.equal(manifest.devDependencies, undefined, 'package.json 不应有 devDependencies')
   assert.equal(manifest.dependencies, undefined)
   for (const name of Object.keys(manifest.peerDependencies)) assert.equal(manifest.peerDependenciesMeta[name].optional, true)
 })

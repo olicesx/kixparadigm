@@ -46,7 +46,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: dsh-plugin
+        working-directory: dsh-plugin/dev
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
