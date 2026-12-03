@@ -40,3 +40,20 @@ jobs:
       - name: Pack en package
         run: npm pack --dry-run
         working-directory: en
+
+  dsh-plugin:
+    name: dsh-plugin (build + 防漂移 + 单元/产物)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dsh-plugin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - run: npm install --no-audit --no-fund
+      - name: dist 与源一致（防漂移）
+        run: npm run verify:dist
+      - name: 单元与产物断言
+        run: node --test test/adapters.test.mjs test/package.test.mjs

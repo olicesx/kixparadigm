@@ -19,15 +19,23 @@
 
 ## 安装
 
-**DSH Desktop**：插件页 →「添加插件」→ 填 `dsh-plugin-kixparadigm`（发布到 npm 后）或选本地目录；装好后在新会话模式选择器里选用，无需重启。
+**DSH Desktop（推荐，一键）**：插件页 →「添加插件」，粘贴 GitHub 子目录地址：
+
+```
+https://github.com/tuoro/kixparadigm/tree/main/dsh-plugin
+```
+
+点「安装」→「立即启用」，在新会话的模式选择器里就能选 kixParadigm / kixParadigm 经典，无需重启。（`dist/` 随仓库提交，装时零构建；本地目录路径或已发布的 npm 包名也可以。）
 
 **命令行 DSH**：
 
 ```bash
-dsh plugin --profile web add dsh-plugin-kixparadigm
+dsh plugin --profile web add https://github.com/tuoro/kixparadigm/tree/main/dsh-plugin
 ```
 
 重启 `dsh web` 后在模式列表选择。
+
+> GitHub 安装会固定到当时的 commit，且 Desktop 的「更新」不覆盖 GitHub/本地来源——要更新就重新「添加插件」装一次。想要可被「更新」按钮升级的体验，把本包发布到 npm 后用包名 `dsh-plugin-kixparadigm` 安装即可。
 
 ## 可选配置（缺了只影响对应档位，不影响其余）
 

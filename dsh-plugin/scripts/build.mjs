@@ -12,7 +12,9 @@ import yaml from 'js-yaml'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SOURCE = path.resolve(ROOT, '..', 'dsh')
-const DIST = path.join(ROOT, 'dist')
+// dist/ 随仓库提交（让 GitHub 子目录地址零构建即可安装）。KIX_DIST 覆盖输出目录，
+// 供 scripts/verify-dist.mjs 把「源重建」与「已提交 dist」比对、防漂移。
+const DIST = process.env.KIX_DIST ? path.resolve(process.env.KIX_DIST) : path.join(ROOT, 'dist')
 const PACKAGE = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).name
 const { TIERS } = createRequire(import.meta.url)('../host/tiers.js')
 

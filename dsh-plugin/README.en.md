@@ -19,15 +19,23 @@ Guards and reminders apply **only to sessions in these modes**, and disabling th
 
 ## Install
 
-**DSH Desktop**: Plugins → Add plugin → `dsh-plugin-kixparadigm` (once on npm) or pick the local directory. The mode appears in a new session's picker without a restart.
+**DSH Desktop (recommended, one step)**: Plugins → Add plugin, paste the GitHub subdirectory URL:
+
+```
+https://github.com/tuoro/kixparadigm/tree/main/dsh-plugin
+```
+
+Click Install → Enable now; kixParadigm / kixParadigm 经典 then appear in a new session's mode picker, no restart. (`dist/` is committed, so the install needs no build; a local directory path or a published npm name also work.)
 
 **Command-line DSH**:
 
 ```bash
-dsh plugin --profile web add dsh-plugin-kixparadigm
+dsh plugin --profile web add https://github.com/tuoro/kixparadigm/tree/main/dsh-plugin
 ```
 
 Restart `dsh web` and pick the mode.
+
+> A GitHub install pins to the commit, and Desktop's "Update" does not cover GitHub/local sources — to update, add the plugin again. For the update-button experience, publish to npm and install by the name `dsh-plugin-kixparadigm`.
 
 ## Optional configuration (a gap only affects that tier)
 
