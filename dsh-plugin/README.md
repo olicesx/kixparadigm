@@ -33,7 +33,12 @@ dsh plugin --profile web add dsh-plugin-kixparadigm
 
 - **跨厂商复核**（`subagent_cross`）需要至少第二家模型厂商；单厂商部署时该档位派发会明确报错并建议改用同厂商复核。
 - **识图子代理**（`subagent_vision`）需要一个声明接受图片输入的模型。
-- **浏览器自动化**（源仓的 `kix-browser`）与**无缝识图桥**不随本包分发——前者依赖用户自备 `playwright-core`，后者是部署面服务；需要时按源仓说明单独部署。
+- **浏览器自动化**（`kix-browser`）在默认档常驻，但首次使用需自备 `playwright-core`（懒加载，没装时工具可见、调用才报错并给出安装指引）。
+- **外部事件桥**（`kix-webhook`）随默认档分发但默认关闭：要用得在该行 `config` 填 `enabled: true` + workspace/凭据，并由宿主提供 `webhookRuntime`（实验件）。
+- **主会话预算硬门禁**（`kix-budget`）随包但默认 `disabled`（与上游一致）；本包已把它适配到新宿主的异步派发（启用后「一次成功委派即完成交接」），在 `compaction` 组里取消 `disabled` 即生效。
+- **无缝识图桥**是**独立插件** `dsh-vision-bridge`（源仓 `dsh/vision-bridge/`），单独 `dsh plugin add` 安装（任何 profile 都可），需智谱视觉凭据。
+- **本机免 token**（`kix-webauth`）是部署面的 `--patch` 覆盖层（鉴权旁路），**不随任何公开插件分发**，按源仓 `dsh/preset/patches/` 的说明在本机手动应用。
+- **会话历史补丁 / 压缩绝对上限**：原来靠给宿主 `node_modules` 打补丁，DSH Desktop 宿主封在只读 `app.asar` 里**物理上做不到**。历史补丁只影响读取 0.1.x 旧日志（Desktop 新装无此需求）；压缩退回宿主原生按窗口比例（大窗口模型触发点比原来标定的 200K 晚）。详见 [docs/porting.md](docs/porting.md)。
 
 ## 与上游的关系
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Seamless vision bridge (kixParadigm)",
+    "description": "When the main model has no vision, images pasted or dropped into the composer are turned into a text description by Zhipu GLM-4.6V before submission, so the main model stays text-only. Needs a Zhipu credential (settings llm-pi-ai.providers.zai-vision, or env ZAI_CODING_CN_API_KEY). Pairs with the kixParadigm modes but installs into any profile."
+  }
+}

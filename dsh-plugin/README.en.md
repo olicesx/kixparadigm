@@ -33,7 +33,12 @@ Restart `dsh web` and pick the mode.
 
 - **Cross-vendor review** (`subagent_cross`) needs a second model provider; on a single-vendor deployment that tier fails loud and suggests same-vendor review instead.
 - **The vision subagent** (`subagent_vision`) needs a model that declares image input.
-- **Browser automation** (the upstream `kix-browser`) and the **seamless vision bridge** are not shipped here — the first needs a user-provided `playwright-core`, the second is a deployment-side service.
+- **Browser automation** (`kix-browser`) is resident in the default mode but needs a user-provided `playwright-core` to actually run (lazy-loaded; the tool is visible, and only invoking it errors with install guidance when absent).
+- **External-event bridge** (`kix-webhook`) ships with the default mode but is off by default: set `enabled: true` plus workspace/credentials in its row `config`, and the host must provide `webhookRuntime` (experimental).
+- **Main-session budget hard gate** (`kix-budget`) ships but is `disabled` by default (as upstream); it is adapted to the new host's always-async dispatch (once enabled, a successful delegation completes the handoff). Remove `disabled` in the `compaction` group to enable.
+- **The seamless vision bridge** is a **separate plugin** `dsh-vision-bridge` (`dsh/vision-bridge/` in the repo), installed on its own with `dsh plugin add` into any profile; needs a Zhipu vision credential.
+- **Token-free local access** (`kix-webauth`) is a deployment-side `--patch` overlay (an auth bypass) and is **not shipped in any public plugin**; apply it by hand per `dsh/preset/patches/`.
+- **Session-history patches / compaction absolute caps** relied on patching the host `node_modules`, which is **physically impossible** on the sealed `app.asar` Desktop host. The history patch only affected reading 0.1.x legacy logs (a fresh Desktop install has none); compaction falls back to the host's native window-ratio (large-window models compact later than the tuned 200K). See [docs/porting.md](docs/porting.md).
 
 ## Relationship to upstream
 

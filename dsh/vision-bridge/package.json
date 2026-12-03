@@ -7,7 +7,9 @@
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json"
   },
   "dsh": {
     "client": {
@@ -19,6 +21,21 @@
         "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-locale"
       ]
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
     }
-  }
+  },
+  "license": "MIT",
+  "engines": {
+    "dsh": "^0.2.2-rc.5"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "LICENSE"
+  ]
 }

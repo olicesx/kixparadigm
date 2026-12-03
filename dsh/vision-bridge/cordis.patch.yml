@@ -1,0 +1,6 @@
+# dsh-vision-bridge 作为 profile 层插件挂载：注册 /api/dsh-vision-bridge/* 路由，
+# client 面在输入框 dock 拦截图片上传。主模型无视觉时自动转 GLM 文本描述。
+- insert:
+    - id: dsh-vision-bridge
+      name: dsh-vision-bridge
+      config: {}

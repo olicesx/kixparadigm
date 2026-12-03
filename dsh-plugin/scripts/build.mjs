@@ -33,11 +33,12 @@ const SCHEMA = yaml.DEFAULT_SCHEMA.extend([new yaml.Type('tag:yaml.org,2002:js',
 const VENDORED = [
   'kix-guards', 'kix-discipline', 'kix-orchestration', 'kix-consistency', 'kix-cost', 'kix-route',
   'kix-commands', 'kix-focus', 'kix-stalled', 'kix-signal', 'kix-settle', 'kix-mem', 'kix-browser',
+  'kix-budget', 'kix-webhook',
 ]
 const VENDORED_LIBS = ['consistency-lib.cjs', 'execution-result.cjs']
 
 /** 行 id → 实现。host/ 下有同名适配的用适配，否则直接挂 vendored 插件。 */
-const ROWS = [...VENDORED.filter((id) => id !== 'kix-browser'), 'kix-probe', 'kix-members']
+const ROWS = [...VENDORED, 'kix-probe', 'kix-members']
 
 /**
  * 对 vendored 源的逐点改写。每条的 find 必须恰好命中一次。
@@ -101,6 +102,13 @@ const PATCHES = {
   }
 `,
       replace: '',
+    },
+  ],
+  'kix-budget.js': [
+    {
+      why: '新宿主派发恒为异步（无 run_in_background:false 前台形态）；一次成功委派即卸载了主线程 = 交接完成，否则这个硬门禁（启用时）永远满足不了',
+      find: '  return Boolean(args && typeof args === \'object\' && args.run_in_background === false)',
+      replace: '  // 新宿主无前台/后台之分：委派即卸载主线程 → 任一成功委派完成交接（见 dsh-plugin/docs/porting.md）。\n  void args\n  return true',
     },
   ],
   'execution-result.cjs': [
@@ -197,9 +205,6 @@ const DROPPED_ROWS = new Set([
   'tool-subagent-list-agents', // 并入 tool-subagent-control
   'tool-subagent-codex', 'tool-subagent-claude-code', // 官方 bundle 自带宿主行
   'tool-subagent-lite', 'tool-subagent-thinker', 'tool-subagent-vision', 'tool-subagent-fork', // kix-focus 首用激活
-  'kix-budget', // 硬门禁以 foreground 派发解锁，新宿主无此形态
-  'kix-browser', // 依赖用户自备 playwright-core，改为首用激活
-  'kix-webhook', // 部署面功能，需改行内配置才可用
 ])
 
 const SKILLS_DIR = `process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('${PACKAGE}/package.json')), 'dist', 'skills')`

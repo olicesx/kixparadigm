@@ -200,6 +200,15 @@ test('delegations：创建前失败的派发不让后续错位', async () => {
   assert.deepEqual(seen, [['c', 'works'], ['d', undefined]])
 })
 
+test('kix-budget：async 宿主下任一成功委派即完成交接（构建期补丁）', () => {
+  const budget = require('../dist/plugins/kix-budget.js').__internals
+  // 新宿主无 run_in_background；委派即卸载主线程 → 完成交接。
+  assert.equal(budget.transitionCompletesHandoff({ name: 'subagent_dev', arguments: { description: 'd', prompt: 'p' } }), true)
+  assert.equal(budget.transitionCompletesHandoff({ name: 'kix_capability_call', arguments: { tool: 'subagent_lite', arguments: {} } }), true)
+  assert.equal(budget.transitionCompletesHandoff({ name: 'create_goal', arguments: {} }), true)
+  assert.equal(budget.transitionCompletesHandoff({ name: 'read', arguments: {} }), false)
+})
+
 test('kix-probe：代码经 base64 传入，结果形状不变', () => {
   const { probeCommand, probeResult } = probe.__internals
   const hostile = `print("a'b\`$(id)\\n")`

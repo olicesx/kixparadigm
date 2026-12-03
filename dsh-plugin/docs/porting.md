@@ -17,8 +17,20 @@
 | `native`+PTC 并存（`mode: both`）移除 | persona 教「机械多步用 run_code」 | persona 相应改写；`run_code` 不再与直呼工具同时可见 |
 | `{{cwd}}` prompt 变量移除 | persona 含「工作目录是 {{cwd}}」 | 构建期删除该句；工作目录由运行时上下文提供 |
 | `compaction-basic` 拒绝未知键 | 行带 `maxThresholdTokens`/`maxRetainTokens`（靠补丁加的绝对上限） | 构建期裁掉这两个键，保留原生 ratio 键 |
-| `tool-subagent-control` 合并 `list-agents`；`subagent_lite/thinker/...` 由 kix-focus 首用激活；`kix-budget` 的 foreground 交接门禁在恒异步派发下无法满足；`kix-browser`/`kix-webhook` 属部署面 | — | 这些行在构建期丢弃（见 `scripts/build.mjs` 的 `DROPPED_ROWS`），档位改由 `host/kix-focus.js` 首用激活 |
+| `tool-subagent-control` 合并 `list-agents`；官方自带 codex/claude-code 宿主行；`subagent_lite/thinker/vision/fork` 由 kix-focus 首用激活 | 这些各占一行 | 构建期丢弃（`scripts/build.mjs` 的 `DROPPED_ROWS`），低频档位改由 `host/kix-focus.js` 首用激活 |
+| 子代理派发恒为异步（无 `run_in_background:false` 前台形态），`kix-budget` 的 foreground 交接门禁满足不了 | run_in_background:false 完成交接 | 构建期补丁 `kix-budget.js`：一次成功委派即完成交接。该行本就 `disabled: true`（两档一致），补丁只保证**启用后**能用 |
 | `probe` 直接 `spawn` python，绕过会话沙箱/审批/门禁 | — | `host/kix-probe.js` 把同一段 Python（base64 传递）交给宿主 `bash`/`pwsh` 工具执行，沿用会话权限与全部门禁 |
+
+## 完整移植清单（与默认档/经典档逐行对齐）
+
+模式包 `dsh-plugin-kixparadigm` 的两个 preset 与上游 `dsh/preset`、`dsh/preset-classic` 的行组成一一对应，包括起初曾丢弃、现已补回的：`kix-browser`（默认档常驻，首用需自备 playwright-core）、`kix-budget`（两档 `disabled: true`，已适配异步宿主）、`kix-webhook`（默认档，`enabled: false` opt-in）。全部 memory（含 pentest 教训）、skills、agents、instructions、prompts 原样随包。
+
+独立插件 `dsh-vision-bridge`（`dsh/vision-bridge/`）单独 `dsh plugin add` 安装，`webServer.register` + `dsh.client` 面在 0.2.3 实测路由注册通过（`verify.mjs`）。
+
+**新宿主物理上做不到、无法移植的两项**（如实说明，非偷懒）：
+
+- **运行时补丁**（`patch-dsh-runtime.js` 的会话历史可读性、`kix-compaction-cap-patch.mjs` 的压缩绝对上限 200K/64K）：Desktop 宿主封在只读 `app.asar`，不可补丁。会话历史补丁只影响读取 0.1.x 旧日志（Desktop 新装无此需求）；压缩绝对上限无法用 compaction-basic 的 stock 配置表达（会退化成钉模型 id，上游已明确反对），故退回宿主原生按窗口比例——大窗口模型压缩触发点比标定的 200K 晚。
+- **`kix-webauth`**（本机回环/LAN 免 token）：它是 profile 层的 `--patch` 覆盖且是**鉴权旁路**，架构上不是预设行，也不该进公开插件市场。保留在源仓 `dsh/preset/patches/` 作本机手动覆盖。
 
 ## 生成而非手抄
 
@@ -30,5 +42,6 @@
 - `test/package.test.mjs`：产物自检（patch 结构、无宿主已移除键、市场 `safeBundlePatch` 兼容、展示元数据、memory 与默认档一致）。
 - `test/e2e/run.mjs`：在隔离 `DSH_HOME` 里用 `dsh plugin add` 真装、启动真实宿主、脚本化厂商跑 18 个场景逐条断言。
 - `test/e2e/desktop.mjs`：同一套场景跑在 **DSH Desktop 自己的 Host 进程**里，安装走 Desktop 打包的 pnpm（与社区市场同路径）。
+- `../dsh/vision-bridge/verify.mjs`：装 vision-bridge、启动真实宿主，确认两个 HTTP 路由注册上（对照未注册路由为 404）。
 
 端到端已在 DSH `0.2.2-rc.5` 与 `0.2.3-alpha.3`（分别对应 Desktop 稳定档与 beta/next 档）以及 Desktop Next Host 上通过。

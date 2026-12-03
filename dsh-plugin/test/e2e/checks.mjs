@@ -29,13 +29,15 @@ export function report(label, out, workspace) {
       const [request] = requests('SCENARIO:menu')
       assert.match(request.system, /KIX-incentive/)
       assert.doesNotMatch(request.system, /run_code|\{\{/)
-      for (const tool of ['subagent_reviewer', 'subagent_qa', 'subagent_dev', 'subagent_cross', 'kix_capability_search', 'experience', 'probe', 'workflow', 'present']) assert.ok(request.tools.includes(tool), `缺少 ${tool}`)
-      for (const tool of ['apply_patch', 'run_code', 'browser']) assert.ok(!request.tools.includes(tool), `不应出现 ${tool}`)
+      // browser 在默认档常驻（与上游默认档一致）；经典档不常驻（仅按需激活）。
+      for (const tool of ['subagent_reviewer', 'subagent_qa', 'subagent_dev', 'subagent_cross', 'kix_capability_search', 'experience', 'probe', 'workflow', 'present', 'browser']) assert.ok(request.tools.includes(tool), `缺少 ${tool}`)
+      for (const tool of ['apply_patch', 'run_code']) assert.ok(!request.tools.includes(tool), `不应出现 ${tool}`)
     },
     '经典模式的 persona': () => {
       const request = requests('SCENARIO:menu')[1]
       assert.match(request.system, /编曲模型/)
       assert.doesNotMatch(request.system, /run_code|vision-bridge|\{\{/)
+      assert.ok(!request.tools.includes('browser'), 'browser 不应在经典档常驻')
     },
     '技能货架与流程命令可达': () => {
       const [request] = requests('SCENARIO:menu')
