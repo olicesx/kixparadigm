@@ -54,10 +54,10 @@ dsh plugin --profile web add https://github.com/tuoro/kixparadigm/tree/main/dsh-
 
 ## 开发
 
-`dsh-plugin/` 是纯预构建发布包（无 `scripts`/`devDependencies`，这样 GitHub 一键装不被 pnpm 的构建闸拦下）；构建与测试工具在 `dsh-plugin/dev/`：
+`dsh-plugin/` 是纯预构建发布包（无 `scripts`/`devDependencies`，这样 GitHub 一键装不被 pnpm 的构建闸拦下）；构建与测试工具在仓库同级目录 `dsh-plugin-dev/`：
 
 ```bash
-cd dev && npm install                 # 装构建工具（js-yaml）
+cd ../dsh-plugin-dev && npm install                 # 装构建工具（js-yaml）
 npm run build                         # 从源重建 ../dist（改了源后要提交 dist）
 npm run verify:dist                   # 校验已提交的 dist 与源一致（防漂移）
 npm test                              # build + 单元/产物断言

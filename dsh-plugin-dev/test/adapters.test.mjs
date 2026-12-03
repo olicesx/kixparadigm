@@ -5,13 +5,13 @@ import test from 'node:test'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { listTools, executeOne } = require('../../dist/host/compat.js')
-const { TIERS, tierOf, depthOf } = require('../../dist/host/tiers.js')
-const members = require('../../dist/host/kix-members.js')
-const cost = require('../../dist/host/kix-cost.js')
-const route = require('../../dist/host/kix-route.js')
-const { trackDelegations, isDelegation } = require('../../dist/host/delegations.js')
-const probe = require('../../dist/host/kix-probe.js')
+const { listTools, executeOne } = require('../../dsh-plugin/dist/host/compat.js')
+const { TIERS, tierOf, depthOf } = require('../../dsh-plugin/dist/host/tiers.js')
+const members = require('../../dsh-plugin/dist/host/kix-members.js')
+const cost = require('../../dsh-plugin/dist/host/kix-cost.js')
+const route = require('../../dsh-plugin/dist/host/kix-route.js')
+const { trackDelegations, isDelegation } = require('../../dsh-plugin/dist/host/delegations.js')
+const probe = require('../../dsh-plugin/dist/host/kix-probe.js')
 
 /** 最小 Cordis ctx：记录监听器，按注册序串行派发。 */
 function fakeCtx(services = {}) {
@@ -201,7 +201,7 @@ test('delegations：创建前失败的派发不让后续错位', async () => {
 })
 
 test('kix-budget：async 宿主下任一成功委派即完成交接（构建期补丁）', () => {
-  const budget = require('../../dist/plugins/kix-budget.js').__internals
+  const budget = require('../../dsh-plugin/dist/plugins/kix-budget.js').__internals
   // 新宿主无 run_in_background；委派即卸载主线程 → 完成交接。
   assert.equal(budget.transitionCompletesHandoff({ name: 'subagent_dev', arguments: { description: 'd', prompt: 'p' } }), true)
   assert.equal(budget.transitionCompletesHandoff({ name: 'kix_capability_call', arguments: { tool: 'subagent_lite', arguments: {} } }), true)

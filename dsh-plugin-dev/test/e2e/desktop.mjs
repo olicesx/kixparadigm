@@ -16,7 +16,7 @@ import { report } from './checks.mjs'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const desktop = process.argv[2] && path.resolve(process.argv[2])
 if (!desktop || !fs.existsSync(path.join(desktop, 'lib/host-process.js'))) throw new Error('usage: node test/e2e/desktop.mjs <built dsh-desktop-next> [tarball]')
-const target = process.argv[3] ? path.resolve(process.argv[3]) : path.resolve(HERE, '../../..')
+const target = process.argv[3] ? path.resolve(process.argv[3]) : path.resolve(HERE, '../../..', 'dsh-plugin')
 const load = (file) => import(pathToFileURL(path.join(desktop, file)).href)
 const require = createRequire(path.join(desktop, 'package.json'))
 const { DesktopHostProcess } = await load('lib/host-process.js')

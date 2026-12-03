@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 import { report } from './checks.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
-const PACKAGE_DIR = path.resolve(HERE, '../../..')
+const PACKAGE_DIR = path.resolve(HERE, '../../..', 'dsh-plugin')
 const runtime = process.argv[2] && path.resolve(process.argv[2], 'node_modules/@deepseek-ai/dsh')
 if (!runtime || !fs.existsSync(runtime)) throw new Error('usage: node test/e2e/run.mjs <runtime-dir>')
 const target = process.argv[3] ? path.resolve(process.argv[3]) : PACKAGE_DIR // 目录或 tarball

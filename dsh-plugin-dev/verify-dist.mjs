@@ -7,10 +7,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.resolve(HERE, '..', 'dsh-plugin') // 发布包目录
 const dist = path.join(ROOT, 'dist')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kix-dist-'))
-execFileSync(process.execPath, [path.join(ROOT, 'dev', 'build.mjs')], { env: { ...process.env, KIX_DIST: tmp }, stdio: 'inherit' })
+execFileSync(process.execPath, [path.join(HERE, 'build.mjs')], { env: { ...process.env, KIX_DIST: tmp }, stdio: 'inherit' })
 
 const list = (base) => {
   const out = []
