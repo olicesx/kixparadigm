@@ -1,0 +1,70 @@
+{
+  "name": "dsh-plugin-kixparadigm",
+  "version": "0.1.0",
+  "description": "kixParadigm modes for DeepSeek Harness and DSH Desktop: an incentive-driven coding mode, kixpower orchestration, role subagents and mechanical guards",
+  "license": "MIT",
+  "author": "kix (olicesx)",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh-desktop",
+    "agent-preset",
+    "kixparadigm",
+    "kixpower",
+    "multi-agent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/olicesx/kixparadigm.git",
+    "directory": "dsh-plugin"
+  },
+  "homepage": "https://github.com/olicesx/kixparadigm/tree/main/dsh-plugin#readme",
+  "bugs": "https://github.com/olicesx/kixparadigm/issues",
+  "type": "commonjs",
+  "icon": "./icon.svg",
+  "exports": {
+    "./rows/*": "./dist/rows/*.js",
+    "./cordis.patch.yml": "./dist/cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./dist/cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=24",
+    "dsh": "^0.2.2-rc.5"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test test/*.test.mjs",
+    "prepack": "node scripts/build.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/dsh-tool-goal": ">=0.2.2-rc.5 <0.3.0-0",
+    "@deepseek-ai/dsh-tool-subagent": ">=0.2.2-rc.5 <0.3.0-0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tool-goal": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-tool-subagent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "js-yaml": "^4.1.0"
+  }
+}

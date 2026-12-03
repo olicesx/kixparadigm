@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "kixParadigm",
+    "description": "Adds two modes for coding sessions: kixParadigm (the agent chooses its own workflow by expected value and has key conclusions reviewed independently) and kixParadigm 经典 (the full thinking anchors plus the kixpower orchestration manual). Choose one in the mode picker of a new session. Includes reviewer, QA, dev and mechanical subagents, cross-vendor review routing, guards for destructive git and SQL, requirement and verification reminders, and the /kixpower commands. Cross-vendor review needs a second model provider; the vision subagent needs a model that accepts images. Everything applies only to sessions in these modes and stops when the plugin is disabled. Recording a requirement contract writes kix-discipline/spec.md in the workspace; that file stays after disabling. Prompts and skills are written in Chinese."
+  }
+}

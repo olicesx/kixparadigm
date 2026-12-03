@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="kixParadigm">
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#1f2a44"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="9">
+    <path d="M38 32v64" stroke="#f4f6fb"/>
+    <path d="M42 64l40-30" stroke="#6ea8ff"/>
+    <path d="M42 64l40 30" stroke="#ffb35c"/>
+    <path d="M42 64h46" stroke="#7fe0b0"/>
+  </g>
+  <g>
+    <circle cx="88" cy="30" r="8" fill="#6ea8ff"/>
+    <circle cx="95" cy="64" r="8" fill="#7fe0b0"/>
+    <circle cx="88" cy="98" r="8" fill="#ffb35c"/>
+  </g>
+</svg>
